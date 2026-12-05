@@ -39,6 +39,7 @@ class _RoleScreenState extends State<RoleScreen> {
   Future<void> _openParentMode() async {
     final preferences = SharedPreferencesAsync();
     final savedPin = await preferences.getString('parent_pin') ?? defaultParentPin;
+    if (!mounted) return;
     final controller = TextEditingController();
 
     final accepted = await showDialog<bool>(
@@ -270,6 +271,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
     final preferences = SharedPreferencesAsync();
     final currentPin =
         await preferences.getString('parent_pin') ?? defaultParentPin;
+    if (!mounted) return;
 
     final oldController = TextEditingController();
     final newController = TextEditingController();
