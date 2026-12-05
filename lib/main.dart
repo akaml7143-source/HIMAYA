@@ -1,4 +1,4 @@
-import 'package:flutter/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -365,7 +365,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
         body: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            _WelcomePanel(
+            const _WelcomePanel(
               title: 'مرحباً بك في حماية عائلتي',
               message:
                   'هذه نسخة أولية. يمكنك ضبط رمز دخول الوالد ومراجعة ما هو متاح في التطبيق.',
