@@ -160,6 +160,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
   int checkIns = 0;
   int alerts = 0;
   int messages = 0;
+  bool restMode = false;
 
   @override
   void initState() {
@@ -171,8 +172,16 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
     final c = await readItems('checkins');
     final a = await readItems('alerts');
     final m = await readItems('messages');
+    final r = await store.getBool('rest_mode') ?? false;
     if (!mounted) return;
-    setState(() { checkIns = c.length; alerts = a.length; messages = m.length; });
+    setState(() { checkIns = c.length; alerts = a.length; messages = m.length; restMode = r; });
+  }
+
+  Future<void> _setRestMode(bool value) async {
+    await store.setBool('rest_mode', value);
+    if (!mounted) return;
+    setState(() => restMode = value);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value ? 'تم تفعيل وضع الراحة على هذا الجهاز' : 'تم إيقاف وضع الراحة')));
   }
 
   Future<String?> _ask(String title, {String hint = 'اكتب التفاصيل'}) async {
@@ -299,6 +308,20 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
                   ]),
                 ),
                 const SizedBox(height: 14),
+                Card(
+                  color: Colors.white,
+                  elevation: 0,
+                  child: SwitchListTile(
+                    value: restMode,
+                    onChanged: _setRestMode,
+                    secondary: const CircleAvatar(backgroundColor: Color(0x1F167C70), child: Icon(Icons.nightlight_round, color: teal)),
+                    title: const Text('التحكم العائلي: وضع الراحة', style: TextStyle(fontWeight: FontWeight.bold, color: ink)),
+                    subtitle: const Text('حالة محلية تظهر في مساحة الطفل على هذا الجهاز فقط'),
+                    activeColor: teal,
+                  ),
+                ),
+                _FeatureTile(icon: Icons.rule_rounded, title: 'قواعد العائلة', subtitle: 'إضافة اتفاقات واضحة ومراجعتها', onTap: () => _add('family_rules', 'إضافة قاعدة عائلية')),
+                _FeatureTile(icon: Icons.rule_folder_outlined, title: 'عرض قواعد العائلة', subtitle: 'مراجعة القواعد المسجلة', onTap: () => _showList('family_rules', 'قواعد العائلة')),
                 _FeatureTile(icon: Icons.schedule_rounded, title: 'تنظيم وقت الشاشة', subtitle: 'إضافة جدول واتفاق عائلي؛ لا يراقب استخدام الجهاز تلقائياً', onTap: () => _add('screen_plan', 'إضافة جدول وقت الشاشة')),
                 _FeatureTile(icon: Icons.sos_rounded, title: 'طلبات الاستغاثة', subtitle: 'مراجعة طلبات المساعدة المسجلة', onTap: () => _showList('sos', 'طلبات الاستغاثة')),
                 _FeatureTile(icon: Icons.notifications_active_outlined, title: 'مركز التنبيهات', subtitle: 'عرض آخر الأنشطة والتنبيهات', onTap: () => _showList('alerts', 'مركز التنبيهات')),
@@ -335,6 +358,20 @@ class ChildHomeScreen extends StatefulWidget {
 }
 
 class _ChildHomeScreenState extends State<ChildHomeScreen> {
+  bool restMode = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRestMode();
+  }
+
+  Future<void> _loadRestMode() async {
+    final value = await store.getBool('rest_mode') ?? false;
+    if (!mounted) return;
+    setState(() => restMode = value);
+  }
+
   Future<void> _record(String key, String label, {String? details}) async {
     String? extra = details;
     if (details == null) {
@@ -381,6 +418,15 @@ class _ChildHomeScreenState extends State<ChildHomeScreen> {
               ]),
             ),
             const SizedBox(height: 14),
+            Card(
+              color: restMode ? const Color(0xFFE8F1EC) : Colors.white,
+              elevation: 0,
+              child: ListTile(
+                leading: Icon(restMode ? Icons.nightlight_round : Icons.wb_sunny_outlined, color: teal),
+                title: Text(restMode ? 'وضع الراحة مفعّل' : 'الوضع العائلي طبيعي', style: const TextStyle(fontWeight: FontWeight.bold, color: ink)),
+                subtitle: Text(restMode ? 'اتفاق عائلي مسجل على هذا الجهاز' : 'لا يوجد وضع راحة مفعّل حالياً'),
+              ),
+            ),
             _FeatureTile(icon: Icons.check_circle_rounded, title: 'أنا بخير', subtitle: 'سجّل رسالة اطمئنان للعائلة', onTap: () => _record('checkins', 'أنا بخير')),
             _FeatureTile(icon: Icons.directions_walk_rounded, title: 'وصلت بسلام', subtitle: 'سجّل وصولك إلى المكان', onTap: () => _record('checkins', 'وصلت بسلام')),
             _FeatureTile(icon: Icons.sos_rounded, title: 'طلب مساعدة SOS', subtitle: 'سجّل طلب مساعدة واضحاً', onTap: () => _record('sos', 'طلب استغاثة')),
