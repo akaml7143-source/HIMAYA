@@ -5,6 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: himaya-android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -28,6 +32,7 @@ jobs:
           rm -rf /tmp/himaya_build/lib /tmp/himaya_build/test
           cp -R lib /tmp/himaya_build/lib
           cp splash.png /tmp/himaya_build/splash.png
+          sed -i 's/android:label="himaya"/android:label="حماية عائلتي"/' /tmp/himaya_build/android/app/src/main/AndroidManifest.xml
 
       - name: Resolve dependencies
         working-directory: /tmp/himaya_build
@@ -39,7 +44,14 @@ jobs:
 
       - name: Build release APK
         working-directory: /tmp/himaya_build
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release
+          APK_PATH=build/app/outputs/flutter-apk/app-release.apk
+          APK_SIZE=$(stat -c%s "$APK_PATH")
+          echo "APK size: $((APK_SIZE / 1024 / 1024)) MB"
+          if [ "$APK_SIZE" -gt 31457280 ]; then
+            echo "::warning::APK is larger than the 30 MB target."
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
