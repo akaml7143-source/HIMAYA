@@ -1,0 +1,49 @@
+name: Build HIMAYA APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create Android project scaffold
+        run: |
+          flutter create --platforms=android --project-name himaya --org com.himaya /tmp/himaya_build
+          cp pubspec.yaml /tmp/himaya_build/pubspec.yaml
+          rm -rf /tmp/himaya_build/lib
+          cp -R lib /tmp/himaya_build/lib
+          cp splash.png /tmp/himaya_build/splash.png
+
+      - name: Resolve dependencies
+        working-directory: /tmp/himaya_build
+        run: flutter pub get
+
+      - name: Analyze
+        working-directory: /tmp/himaya_build
+        run: flutter analyze
+
+      - name: Build release APK
+        working-directory: /tmp/himaya_build
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: himaya-release-apk
+          path: /tmp/himaya_build/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
