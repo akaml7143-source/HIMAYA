@@ -382,7 +382,8 @@ class _ParentControlSettingsScreenState extends State<ParentControlSettingsScree
   }
 
   String _formatTime(TimeOfDay value) =>
-      '\${value.hour.toString().padLeft(2, '0')}:\${value.minute.toString().padLeft(2, '0')}';
+      value.hour.toString().padLeft(2, '0') + ':' +
+      value.minute.toString().padLeft(2, '0');
 
   Future<void> _loadSettings() async {
     final savedStart = await store.getString('parent_start_time');
@@ -395,7 +396,7 @@ class _ParentControlSettingsScreenState extends State<ParentControlSettingsScree
       start = _parseTime(savedStart, start);
       end = _parseTime(savedEnd, end);
       bedtime = _parseTime(savedBedtime, bedtime);
-      dailyMinutes = savedMinutes.clamp(30, 360);
+      dailyMinutes = savedMinutes.clamp(30, 360).toInt();
       restMode = savedRest;
     });
   }
