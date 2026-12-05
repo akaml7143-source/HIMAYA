@@ -37,8 +37,8 @@ class RoleScreen extends StatefulWidget {
 
 class _RoleScreenState extends State<RoleScreen> {
   Future<void> _openParentMode() async {
-    final preferences = await SharedPreferences.getInstance();
-    final savedPin = preferences.getString('parent_pin') ?? defaultParentPin;
+    final preferences = SharedPreferencesAsync();
+    final savedPin = await preferences.getString('parent_pin') ?? defaultParentPin;
     final controller = TextEditingController();
 
     final accepted = await showDialog<bool>(
@@ -267,9 +267,9 @@ class ParentHomeScreen extends StatefulWidget {
 
 class _ParentHomeScreenState extends State<ParentHomeScreen> {
   Future<void> _changePin() async {
-    final preferences = await SharedPreferences.getInstance();
+    final preferences = SharedPreferencesAsync();
     final currentPin =
-        preferences.getString('parent_pin') ?? defaultParentPin;
+        await preferences.getString('parent_pin') ?? defaultParentPin;
 
     final oldController = TextEditingController();
     final newController = TextEditingController();
