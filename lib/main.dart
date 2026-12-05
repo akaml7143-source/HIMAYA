@@ -322,7 +322,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
                 ),
                 _FeatureTile(icon: Icons.rule_rounded, title: 'قواعد العائلة', subtitle: 'إضافة اتفاقات واضحة ومراجعتها', onTap: () => _add('family_rules', 'إضافة قاعدة عائلية')),
                 _FeatureTile(icon: Icons.rule_folder_outlined, title: 'عرض قواعد العائلة', subtitle: 'مراجعة القواعد المسجلة', onTap: () => _showList('family_rules', 'قواعد العائلة')),
-                _FeatureTile(icon: Icons.schedule_rounded, title: 'تنظيم وقت الشاشة', subtitle: 'إضافة جدول واتفاق عائلي؛ لا يراقب استخدام الجهاز تلقائياً', onTap: () => _add('screen_plan', 'إضافة جدول وقت الشاشة')),
+                _FeatureTile(icon: Icons.schedule_rounded, title: 'التحكم الأبوي ووقت الشاشة', subtitle: 'تحديد أوقات الاستخدام والنوم والراحة', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ParentControlSettingsScreen()))),
                 _FeatureTile(icon: Icons.sos_rounded, title: 'طلبات الاستغاثة', subtitle: 'مراجعة طلبات المساعدة المسجلة', onTap: () => _showList('sos', 'طلبات الاستغاثة')),
                 _FeatureTile(icon: Icons.notifications_active_outlined, title: 'مركز التنبيهات', subtitle: 'عرض آخر الأنشطة والتنبيهات', onTap: () => _showList('alerts', 'مركز التنبيهات')),
                 _FeatureTile(icon: Icons.event_available_rounded, title: 'التقويم العائلي', subtitle: 'إضافة موعد أو نشاط عائلي', onTap: () => _add('calendar', 'موعد عائلي')),
@@ -349,6 +349,194 @@ class _Stat extends StatelessWidget {
     Text(value, style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
     Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
   ]));
+}
+
+
+class ParentControlSettingsScreen extends StatefulWidget {
+  const ParentControlSettingsScreen({super.key});
+  @override
+  State<ParentControlSettingsScreen> createState() => _ParentControlSettingsScreenState();
+}
+
+class _ParentControlSettingsScreenState extends State<ParentControlSettingsScreen> {
+  TimeOfDay start = const TimeOfDay(hour: 16, minute: 0);
+  TimeOfDay end = const TimeOfDay(hour: 21, minute: 0);
+  TimeOfDay bedtime = const TimeOfDay(hour: 22, minute: 0);
+  int dailyMinutes = 120;
+  bool restMode = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  TimeOfDay _parseTime(String? value, TimeOfDay fallback) {
+    if (value == null) return fallback;
+    final parts = value.split(':');
+    if (parts.length != 2) return fallback;
+    return TimeOfDay(
+      hour: int.tryParse(parts[0]) ?? fallback.hour,
+      minute: int.tryParse(parts[1]) ?? fallback.minute,
+    );
+  }
+
+  String _timeValue(TimeOfDay value) =>
+      value.hour.toString().padLeft(2, '0') +
+      ':' +
+      value.minute.toString().padLeft(2, '0');
+
+  Future<void> _loadSettings() async {
+    final savedStart = await store.getString('parent_start_time');
+    final savedEnd = await store.getString('parent_end_time');
+    final savedBedtime = await store.getString('parent_bedtime');
+    final savedMinutes = await store.getInt('parent_daily_minutes') ?? 120;
+    final savedRest = await store.getBool('rest_mode') ?? false;
+    if (!mounted) return;
+    setState(() {
+      start = _parseTime(savedStart, start);
+      end = _parseTime(savedEnd, end);
+      bedtime = _parseTime(savedBedtime, bedtime);
+      dailyMinutes = savedMinutes;
+      restMode = savedRest;
+    });
+  }
+
+  Future<void> _pickTime(
+    TimeOfDay current,
+    ValueChanged<TimeOfDay> onSelected,
+  ) async {
+    final selected = await showTimePicker(
+      context: context,
+      initialTime: current,
+    );
+    if (selected != null && mounted) {
+      setState(() => onSelected(selected));
+    }
+  }
+
+  Future<void> _saveSettings() async {
+    await store.setString('parent_start_time', _timeValue(start));
+    await store.setString('parent_end_time', _timeValue(end));
+    await store.setString('parent_bedtime', _timeValue(bedtime));
+    await store.setInt('parent_daily_minutes', dailyMinutes);
+    await store.setBool('rest_mode', restMode);
+    await addItem('alerts', 'تم تحديث إعدادات التحكم الأبوي ووقت الاستخدام');
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم حفظ إعدادات التحكم الأبوي')),
+    );
+  }
+
+  Widget _timeCard(
+    String title,
+    TimeOfDay value,
+    ValueChanged<TimeOfDay> onSelected,
+  ) =>
+      Card(
+        color: Colors.white,
+        elevation: 0,
+        child: ListTile(
+          title: Text(title),
+          trailing: Text(
+            value.format(context),
+            style: const TextStyle(color: teal, fontWeight: FontWeight.bold),
+          ),
+          onTap: () => _pickTime(value, onSelected),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          appBar: AppBar(title: const Text('التحكم الأبوي')),
+          body: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: ink,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text(
+                  'إعدادات العائلة ووقت الاستخدام',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              _timeCard('بداية الوقت المتفق عليه', start, (v) => start = v),
+              _timeCard('نهاية الوقت المتفق عليه', end, (v) => end = v),
+              _timeCard('وقت النوم المتفق عليه', bedtime, (v) => bedtime = v),
+              Card(
+                color: Colors.white,
+                elevation: 0,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'الحد اليومي المتفق عليه: $dailyMinutes دقيقة',
+                        style: const TextStyle(
+                          color: ink,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Slider(
+                        value: dailyMinutes.toDouble(),
+                        min: 30,
+                        max: 360,
+                        divisions: 22,
+                        activeColor: teal,
+                        label: '$dailyMinutes دقيقة',
+                        onChanged: (v) =>
+                            setState(() => dailyMinutes = v.round()),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Card(
+                color: Colors.white,
+                elevation: 0,
+                child: SwitchListTile(
+                  value: restMode,
+                  onChanged: (v) => setState(() => restMode = v),
+                  activeColor: teal,
+                  title: const Text('تفعيل وضع الراحة'),
+                  subtitle: const Text(
+                    'يظهر اتفاق الراحة في وضع الطفل على هذا الجهاز',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: _saveSettings,
+                icon: const Icon(Icons.save_rounded),
+                label: const Text('حفظ إعدادات التحكم'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: ink,
+                  padding: const EdgeInsets.all(15),
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'هذه إعدادات واتفاقات داخل التطبيق فقط. لا تقفل تطبيقات الهاتف '
+                'ولا تراقب استخدامها تلقائياً. مزامنتها مع جهاز آخر تحتاج '
+                'ربطاً آمناً لاحقاً.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.blueGrey, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      );
 }
 
 class ChildHomeScreen extends StatefulWidget {
