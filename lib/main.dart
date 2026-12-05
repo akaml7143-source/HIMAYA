@@ -371,7 +371,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
                   'هذه نسخة أولية. يمكنك ضبط رمز دخول الوالد ومراجعة ما هو متاح في التطبيق.',
             ),
             const SizedBox(height: 18),
-            _InfoTile(
+            const _InfoTile(
               icon: Icons.family_restroom_rounded,
               title: 'أفراد العائلة',
               subtitle: 'ربط الأجهزة يحتاج إلى إعداد خدمة آمنة في إصدار لاحق',
