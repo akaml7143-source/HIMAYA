@@ -25,7 +25,7 @@ jobs:
         run: |
           flutter create --platforms=android --project-name himaya --org com.himaya /tmp/himaya_build
           cp pubspec.yaml /tmp/himaya_build/pubspec.yaml
-          rm -rf /tmp/himaya_build/lib
+          rm -rf /tmp/himaya_build/lib /tmp/himaya_build/test
           cp -R lib /tmp/himaya_build/lib
           cp splash.png /tmp/himaya_build/splash.png
 
