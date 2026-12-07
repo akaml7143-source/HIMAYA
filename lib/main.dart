@@ -599,7 +599,7 @@ class _UsageTimerCardState extends State<UsageTimerCard> {
     }
     final seconds = (remaining / 1000).ceil();
     if (mounted) setState(() { running = true; remainingSeconds = seconds; });
-    if (seconds <= 300 && seconds > 299) {
+    if (seconds <= 300) {
       final warned = await store.getInt(_warningKey);
       if (warned != end) {
         await store.setInt(_warningKey, end);
