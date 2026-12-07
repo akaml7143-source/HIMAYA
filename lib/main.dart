@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -470,6 +471,8 @@ class _ParentControlSettingsScreenState extends State<ParentControlSettingsScree
                 ),
               ),
               const SizedBox(height: 12),
+              const UsageTimerCard(),
+              const SizedBox(height: 12),
               _timeTile('بداية الوقت المتفق عليه', start, (v) => start = v),
               _timeTile('نهاية الوقت المتفق عليه', end, (v) => end = v),
               _timeTile('وقت النوم', bedtime, (v) => bedtime = v),
@@ -538,6 +541,177 @@ class _ParentControlSettingsScreenState extends State<ParentControlSettingsScree
       );
 }
 
+
+class UsageTimerCard extends StatefulWidget {
+  const UsageTimerCard({super.key});
+
+  @override
+  State<UsageTimerCard> createState() => _UsageTimerCardState();
+}
+
+class _UsageTimerCardState extends State<UsageTimerCard> {
+  static const _endKey = 'parent_usage_timer_end';
+  static const _warningKey = 'parent_usage_timer_warning';
+  static const _presets = [30, 60, 90, 120];
+
+  int selectedMinutes = 60;
+  int remainingSeconds = 0;
+  bool running = false;
+  Timer? ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTimer();
+    ticker = Timer.periodic(const Duration(seconds: 1), (_) => _refreshTimer());
+  }
+
+  @override
+  void dispose() {
+    ticker?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadTimer() async {
+    final end = await store.getInt(_endKey);
+    if (end == null) return;
+    final remaining = end - DateTime.now().millisecondsSinceEpoch;
+    if (remaining <= 0) {
+      await _finishTimer();
+    } else if (mounted) {
+      setState(() {
+        running = true;
+        remainingSeconds = (remaining / 1000).ceil();
+      });
+    }
+  }
+
+  Future<void> _refreshTimer() async {
+    final end = await store.getInt(_endKey);
+    if (end == null) {
+      if (mounted && running) setState(() { running = false; remainingSeconds = 0; });
+      return;
+    }
+    final remaining = end - DateTime.now().millisecondsSinceEpoch;
+    if (remaining <= 0) {
+      await _finishTimer();
+      return;
+    }
+    final seconds = (remaining / 1000).ceil();
+    if (mounted) setState(() { running = true; remainingSeconds = seconds; });
+    if (seconds <= 300 && seconds > 299) {
+      final warned = await store.getInt(_warningKey);
+      if (warned != end) {
+        await store.setInt(_warningKey, end);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('باقي ٥ دقائق على انتهاء وقت الاستخدام')),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _finishTimer() async {
+    await store.remove(_endKey);
+    await store.remove(_warningKey);
+    await store.setBool('rest_mode', true);
+    if (!mounted) return;
+    setState(() { running = false; remainingSeconds = 0; });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('انتهى الوقت المحدد، وتم تفعيل وضع الراحة داخل التطبيق')),
+    );
+  }
+
+  Future<void> _startTimer() async {
+    final end = DateTime.now().add(Duration(minutes: selectedMinutes)).millisecondsSinceEpoch;
+    await store.setInt(_endKey, end);
+    await store.remove(_warningKey);
+    await store.setBool('rest_mode', false);
+    if (!mounted) return;
+    setState(() { running = true; remainingSeconds = selectedMinutes * 60; });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('تم ضبط مؤقت الاستخدام لمدة $selectedMinutes دقيقة')),
+    );
+  }
+
+  Future<void> _cancelTimer() async {
+    await store.remove(_endKey);
+    await store.remove(_warningKey);
+    if (!mounted) return;
+    setState(() { running = false; remainingSeconds = 0; });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم إلغاء مؤقت الاستخدام')),
+    );
+  }
+
+  String _formatRemaining() {
+    final hours = remainingSeconds ~/ 3600;
+    final minutes = (remainingSeconds % 3600) ~/ 60;
+    final seconds = remainingSeconds % 60;
+    if (hours > 0) {
+      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+    }
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) => Card(
+        color: Colors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(children: [
+                Icon(Icons.timer_rounded, color: teal),
+                SizedBox(width: 8),
+                Text('مؤقت الاستخدام', style: TextStyle(fontWeight: FontWeight.bold, color: ink, fontSize: 17)),
+              ]),
+              const SizedBox(height: 6),
+              const Text('يحدد الوالد المدة، وعند انتهائها يتفعّل وضع الراحة داخل التطبيق.', style: TextStyle(color: Colors.blueGrey, fontSize: 12)),
+              const SizedBox(height: 14),
+              if (running) ...[
+                Center(child: Text(_formatRemaining(), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: teal, letterSpacing: 2))),
+                const Center(child: Text('الوقت المتبقي', style: TextStyle(color: Colors.blueGrey))),
+                const SizedBox(height: 12),
+                SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _cancelTimer, icon: const Icon(Icons.cancel_outlined), label: const Text('إلغاء المؤقت'))),
+              ] else ...[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _presets.map((minutes) => ChoiceChip(
+                    label: Text('$minutes دقيقة'),
+                    selected: selectedMinutes == minutes,
+                    onSelected: (_) => setState(() => selectedMinutes = minutes),
+                    selectedColor: teal.withValues(alpha: .16),
+                  )).toList(),
+                ),
+                const SizedBox(height: 12),
+                Row(children: [
+                  const Expanded(child: Text('مدة مخصصة', style: TextStyle(color: ink))),
+                  DropdownButton<int>(
+                    value: selectedMinutes >= 15 && selectedMinutes <= 360 ? selectedMinutes : 60,
+                    items: List.generate(24, (i) => (i + 1) * 15).map((v) => DropdownMenuItem(value: v, child: Text('$v دقيقة'))).toList(),
+                    onChanged: (v) => setState(() => selectedMinutes = v ?? 60),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                SizedBox(width: double.infinity, child: FilledButton.icon(
+                  onPressed: _startTimer,
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('بدء المؤقت'),
+                  style: FilledButton.styleFrom(backgroundColor: ink, padding: const EdgeInsets.all(14)),
+                )),
+              ],
+            ],
+          ),
+        ),
+      );
+}
+
 class ChildHomeScreen extends StatefulWidget {
   const ChildHomeScreen({super.key});
   @override
@@ -554,7 +728,15 @@ class _ChildHomeScreenState extends State<ChildHomeScreen> {
   }
 
   Future<void> _loadRestMode() async {
-    final value = await store.getBool('rest_mode') ?? false;
+    final timerEnd = await store.getInt('parent_usage_timer_end');
+    var value = await store.getBool('rest_mode') ?? false;
+    if (timerEnd != null && timerEnd <= DateTime.now().millisecondsSinceEpoch) {
+      await store.remove('parent_usage_timer_end');
+      await store.remove('parent_usage_timer_warning');
+      await store.setBool('rest_mode', true);
+      value = true;
+      await addItem('alerts', 'انتهى مؤقت الاستخدام وتم تفعيل وضع الراحة');
+    }
     if (!mounted) return;
     setState(() => restMode = value);
   }
