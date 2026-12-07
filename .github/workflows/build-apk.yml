@@ -2,7 +2,7 @@ name: Build HIMAYA APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/connected-family-foundation]
   workflow_dispatch:
 
 concurrency:
